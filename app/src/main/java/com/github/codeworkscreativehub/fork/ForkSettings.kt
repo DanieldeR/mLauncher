@@ -26,6 +26,29 @@ fun ForkSettings(
 ) {
     var searchBarPosition by remember { mutableStateOf(prefs.searchBarPosition) }
     var aiSearchApp by remember { mutableStateOf(prefs.aiSearchApp) }
+    var sortByUsage by remember { mutableStateOf(prefs.sortDrawerByUsage) }
+
+    val drawerSortOptions = arrayOf(
+        getLocalizedString(R.string.drawer_sort_alphabetical),
+        getLocalizedString(R.string.drawer_sort_most_used)
+    )
+    SettingsSelect(
+        title = getLocalizedString(R.string.drawer_sort_order),
+        option = drawerSortOptions[if (sortByUsage) 1 else 0],
+        fontSize = fontSize,
+        onClick = {
+            dialogBuilder.showSingleChoiceBottomSheet(
+                context = context,
+                options = drawerSortOptions,
+                title = getLocalizedString(R.string.drawer_sort_order),
+                selectedIndex = if (sortByUsage) 1 else 0,
+                onItemSelected = { label ->
+                    sortByUsage = label == drawerSortOptions[1]
+                    prefs.sortDrawerByUsage = sortByUsage
+                }
+            )
+        }
+    )
 
     SettingsSelect(
         title = getLocalizedString(R.string.search_bar_position),

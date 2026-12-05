@@ -51,3 +51,8 @@ var Prefs.searchBarPosition: SearchBarPosition
 var Prefs.aiSearchApp: String
     get() = prefsNormal.getString(AI_SEARCH_APP, "") ?: ""
     set(value) = prefsNormal.edit { putString(AI_SEARCH_APP, value) }
+
+/** Opt in to ranking the app drawer by launches from dLauncher. */
+var Prefs.sortDrawerByUsage: Boolean
+    get() = prefsNormal.getBoolean("FORK_SORT_DRAWER_BY_USAGE", false)
+    set(value) = prefsNormal.edit { putBoolean("FORK_SORT_DRAWER_BY_USAGE", value) }

@@ -67,7 +67,10 @@ class AppDrawerAdapter(
 ) : RecyclerView.Adapter<AppDrawerAdapter.ViewHolder>(), Filterable {
 
     private lateinit var prefs: Prefs
-    private var appFilter = createAppFilter()
+    private var listGeneration = 0
+    private var activeQuery = ""
+    private var allowAutoLaunch = false
+    private var appFilter = createAppFilter(listGeneration)
     private var openedContextMenuPosition = RecyclerView.NO_POSITION
     var appsList: MutableList<AppListItem> = mutableListOf()
     var appFilteredList: MutableList<AppListItem> = mutableListOf()
@@ -94,7 +97,7 @@ class AppDrawerAdapter(
     }
 
     fun getItemAt(position: Int): AppListItem? {
-        return if (position in appsList.indices) appsList[position] else null
+        return appFilteredList.getOrNull(position)
     }
 
     @SuppressLint("RecyclerView")
@@ -202,7 +205,13 @@ class AppDrawerAdapter(
 
     override fun getFilter(): Filter = this.appFilter
 
-    private fun createAppFilter(): Filter {
+    fun filterApps(query: String) {
+        activeQuery = query
+        allowAutoLaunch = query.isNotEmpty()
+        appFilter.filter(query)
+    }
+
+    private fun createAppFilter(generation: Int): Filter {
         return object : Filter() {
             override fun performFiltering(charSearch: CharSequence?): FilterResults {
                 val searchChars = charSearch.toString().trim().lowercase()
@@ -232,6 +241,7 @@ class AppDrawerAdapter(
             @SuppressLint("NotifyDataSetChanged")
             @Suppress("UNCHECKED_CAST")
             override fun publishResults(constraint: CharSequence?, results: FilterResults?) {
+                if (generation != listGeneration || constraint?.toString() != activeQuery) return
                 if (results?.values is MutableList<*>) {
                     appFilteredList = results.values as MutableList<AppListItem>
                     notifyDataSetChanged()
@@ -246,7 +256,7 @@ class AppDrawerAdapter(
         val lastMatch = itemCount == 1
         val openApp = flag == AppDrawerFlag.LaunchApp
         val autoOpenApp = prefs.autoOpenApp
-        if (lastMatch && openApp && autoOpenApp) {
+        if (allowAutoLaunch && lastMatch && openApp && autoOpenApp) {
             try { // Automatically open the app when there's only one search result
                 if (isBangSearch.not()) appClickListener(appFilteredList[position])
             } catch (e: Exception) {
@@ -256,10 +266,16 @@ class AppDrawerAdapter(
     }
 
     @SuppressLint("NotifyDataSetChanged")
-    fun setAppList(appsList: MutableList<AppListItem>) {
+    fun setAppList(appsList: MutableList<AppListItem>, query: String = "") {
+        // A pending result from the previous profile must not repopulate this list.
+        listGeneration++
+        activeQuery = query
+        allowAutoLaunch = false
+        appFilter = createAppFilter(listGeneration)
         this.appsList = appsList
-        this.appFilteredList = appsList
+        this.appFilteredList = if (query.isEmpty()) appsList.toMutableList() else mutableListOf()
         notifyDataSetChanged()
+        if (query.isNotEmpty()) appFilter.filter(query)
     }
 
     fun launchFirstInList() {

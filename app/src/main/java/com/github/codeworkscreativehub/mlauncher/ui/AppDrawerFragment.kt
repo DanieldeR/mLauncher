@@ -35,8 +35,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.github.codeworkscreativehub.common.AppLogger
+import com.github.codeworkscreativehub.fork.DrawerLaunchHistory
 import com.github.codeworkscreativehub.fork.DrawerSearchBar
+import com.github.codeworkscreativehub.fork.sortDrawerByUsage
 import com.github.codeworkscreativehub.common.getLocalizedString
 import com.github.codeworkscreativehub.common.hasSoftKeyboard
 import com.github.codeworkscreativehub.common.isGestureNavigationEnabled
@@ -69,6 +70,8 @@ class AppDrawerFragment : BaseFragment() {
     private lateinit var drawerSearchBar: DrawerSearchBar
     private lateinit var appsAdapter: AppDrawerAdapter
     private lateinit var contactsAdapter: ContactDrawerAdapter
+    private var drawerProfile = "SYSTEM"
+    private var useUsageOrder = false
 
     private var _binding: FragmentAppDrawerBinding? = null
     private val binding get() = _binding!!
@@ -158,6 +161,8 @@ class AppDrawerFragment : BaseFragment() {
         val n = arguments?.getInt("n", 0) ?: 0
 
         val profileType: String = arguments?.getString("profileType", "SYSTEM") ?: "SYSTEM"
+        drawerProfile = profileType
+        useUsageOrder = flag == AppDrawerFlag.LaunchApp && prefs.sortDrawerByUsage
 
         when (flag) {
             AppDrawerFlag.SetDoubleTap,
@@ -251,7 +256,7 @@ class AppDrawerFragment : BaseFragment() {
         searchTextView.textSize = textSize
 
         if (appAdapter != null && contactAdapter != null) {
-            initViewModel(flag, viewModel, appAdapter, contactAdapter, profileType)
+            initViewModel(flag, viewModel, appAdapter, contactAdapter)
         }
 
         binding.appsRecyclerView.layoutManager = drawerSearchBar.layoutManager()
@@ -399,7 +404,7 @@ class AppDrawerFragment : BaseFragment() {
             val appListButtonFlags = prefs.getMenuFlags("APPLIST_BUTTON_FLAGS", "00")
             when (flag) {
                 AppDrawerFlag.LaunchApp -> {
-                    setupProfileButtons(flag, viewModel, appAdapter, contactAdapter, profileType)
+                    setupProfileButtons(viewModel, appAdapter)
 
                     binding.internetSearch.apply {
                         isVisible = appListButtonFlags[0]
@@ -493,7 +498,7 @@ class AppDrawerFragment : BaseFragment() {
 
                 newText?.let {
                     when (binding.menuView.displayedChild) {
-                        0 -> appAdapter?.filter?.filter(it.trim())
+                        0 -> appAdapter?.filterApps(it.trim())
                         1 -> contactAdapter?.filter?.filter(it.trim())
                     }
                 }
@@ -502,47 +507,43 @@ class AppDrawerFragment : BaseFragment() {
         })
     }
 
-    private fun setupProfileButtons(
-        flag: AppDrawerFlag,
-        viewModel: MainViewModel,
-        appAdapter: AppDrawerAdapter?,
-        contactAdapter: ContactDrawerAdapter?,
-        profileType: String
-    ) {
-        var currentProfileType = profileType
+    private fun updateProfileUI(profileType: String) {
+        val isWorkProfileAvailable = prefs.getProfileCounter("WORK") > 0 && profileType != "WORK"
+        val isPrivateProfileAvailable = prefs.getProfileCounter("PRIVATE") > 0 &&
+                profileType != "PRIVATE" &&
+                !PrivateSpaceManager(requireContext()).isPrivateSpaceLocked() &&
+                ismlauncherDefault(requireContext())
+        val isSystemProfileAvailable = prefs.getProfileCounter("SYSTEM") > 0 && profileType != "SYSTEM"
 
-        fun updateProfileUI(profileType: String) {
-            currentProfileType = profileType
+        binding.workApps.isVisible = isWorkProfileAvailable
+        binding.privateApps.isVisible = isPrivateProfileAvailable
+        binding.systemApps.isVisible = isSystemProfileAvailable
 
-            val isWorkProfileAvailable = prefs.getProfileCounter("WORK") > 0 && profileType != "WORK"
-            val isPrivateProfileAvailable = prefs.getProfileCounter("PRIVATE") > 0 &&
-                    profileType != "PRIVATE" &&
-                    !PrivateSpaceManager(requireContext()).isPrivateSpaceLocked() &&
-                    ismlauncherDefault(requireContext())
-            val isSystemProfileAvailable = prefs.getProfileCounter("SYSTEM") > 0 && profileType != "SYSTEM"
-
-            binding.workApps.isVisible = isWorkProfileAvailable
-            binding.privateApps.isVisible = isPrivateProfileAvailable
-            binding.systemApps.isVisible = isSystemProfileAvailable
-
-            binding.search.queryHint = when (profileType) {
-                "WORK" -> getLocalizedString(R.string.show_work_apps)
-                "PRIVATE" -> getLocalizedString(R.string.show_private_apps)
-                else -> getLocalizedString(R.string.show_apps)
-            }
+        binding.search.queryHint = when (profileType) {
+            "WORK" -> getLocalizedString(R.string.show_work_apps)
+            "PRIVATE" -> getLocalizedString(R.string.show_private_apps)
+            else -> getLocalizedString(R.string.show_apps)
         }
+    }
 
+    private fun setupProfileButtons(
+        viewModel: MainViewModel,
+        appAdapter: AppDrawerAdapter?
+    ) {
         fun onProfileClicked(newType: String) {
+            drawerProfile = newType
             binding.menuView.displayedChild = 0
-            if (appAdapter != null && contactAdapter != null) {
-                initViewModel(flag, viewModel, appAdapter, contactAdapter, newType)
-            }
-            setAppViewDetails()
+            setAppViewDetails(clearSearch = false)
             updateProfileUI(newType)
+            if (appAdapter != null) {
+                appAdapter.closeOpenedMenu()
+                showProfileApps(viewModel.appList.value.orEmpty(), appAdapter)
+                binding.appsRecyclerView.scrollToPosition(0)
+            }
         }
 
         // Initial setup
-        updateProfileUI(currentProfileType)
+        updateProfileUI(drawerProfile)
 
         // Button listeners
         binding.workApps.setOnClickListener {
@@ -563,11 +564,13 @@ class AppDrawerFragment : BaseFragment() {
             when (menuView.displayedChild) {
                 0 -> {
                     setAppViewDetails()
+                    binding.sidebarContainer.isVisible = prefs.showAZSidebar && !useUsageOrder
                     updateAZSidebarForApps(appsAdapter.appsList)
                 }
 
                 1 -> {
                     setContactViewDetails()
+                    binding.sidebarContainer.isVisible = prefs.showAZSidebar
                     updateAZSidebarForContacts(contactsAdapter.contactsList)
                 }
             }
@@ -575,11 +578,11 @@ class AppDrawerFragment : BaseFragment() {
     }
 
 
-    private fun setAppViewDetails() {
+    private fun setAppViewDetails(clearSearch: Boolean = true) {
         binding.apply {
             searchSwitcher.setImageResource(R.drawable.ic_contacts)
             search.queryHint = getLocalizedString(R.string.show_apps)
-            search.setQuery("", false)
+            if (clearSearch) search.setQuery("", false)
         }
     }
 
@@ -638,8 +641,7 @@ class AppDrawerFragment : BaseFragment() {
         flag: AppDrawerFlag,
         viewModel: MainViewModel,
         appAdapter: AppDrawerAdapter,
-        contactAdapter: ContactDrawerAdapter,
-        profileFilter: String? = null // "PRIVATE", "WORK", "SYSTEM", "USER", or null for all
+        contactAdapter: ContactDrawerAdapter
     ) {
         fun <T> observeList(
             liveData: LiveData<List<T>?>,
@@ -671,37 +673,26 @@ class AppDrawerFragment : BaseFragment() {
             skipCondition = { binding.menuView.displayedChild != 0 }
         )
 
-        // 🔹 Observe apps
         viewModel.appList.observe(viewLifecycleOwner) { rawAppList ->
-            if (flag == AppDrawerFlag.HiddenApps) return@observe
-            if (rawAppList == appAdapter.appsList || binding.menuView.displayedChild != 0) return@observe
-
-            AppLogger.d("Apps", "Loaded ${rawAppList?.size ?: 0} raw apps")
-            rawAppList?.let { list ->
-                val appsByProfile = list.groupBy { it.profileType }
-                val allProfiles = listOf("SYSTEM", "PRIVATE", "WORK", "USER")
-
-                // Update prefs counters
-                allProfiles.forEach { profile ->
-                    prefs.setProfileCounter(profile, appsByProfile[profile]?.size ?: 0)
-                }
-
-                // Merge apps based on filter
-                val mergedList = allProfiles.flatMap { profile ->
-                    val apps = appsByProfile[profile].orEmpty()
-                    if (apps.isNotEmpty() && (profileFilter == null || profileFilter.equals(profile, true))) {
-                        AppLogger.d("AppMerge", "Adding ${apps.size} $profile apps")
-                        apps
-                    } else emptyList()
-                }
-
-                AppLogger.d("AppMerge", "Final merged list (${mergedList.size} apps)")
-
-                binding.listEmptyHint.isVisible = mergedList.isEmpty()
-                binding.sidebarContainer.isVisible = prefs.showAZSidebar
-                populateAppList(mergedList, appAdapter)
+            if (flag == AppDrawerFlag.HiddenApps || rawAppList == null) return@observe
+            val profileCounts = rawAppList.groupingBy { it.profileType }.eachCount()
+            for (profile in listOf("SYSTEM", "WORK", "PRIVATE", "USER")) {
+                prefs.setProfileCounter(profile, profileCounts[profile] ?: 0)
+            }
+            if (binding.menuView.displayedChild == 0) showProfileApps(rawAppList, appAdapter)
+            if (flag == AppDrawerFlag.LaunchApp && !prefs.hideSearchView) {
+                updateProfileUI(drawerProfile)
             }
         }
+    }
+
+    private fun showProfileApps(rawApps: List<AppListItem>, appAdapter: AppDrawerAdapter) {
+        val profileApps = rawApps.filter { it.profileType.equals(drawerProfile, ignoreCase = true) }
+        val orderedApps = if (useUsageOrder) DrawerLaunchHistory(requireContext()).order(profileApps)
+            else profileApps
+        binding.listEmptyHint.isVisible = orderedApps.isEmpty()
+        binding.sidebarContainer.isVisible = prefs.showAZSidebar && !useUsageOrder
+        populateAppList(orderedApps, appAdapter)
     }
 
     override fun onResume() {
@@ -746,7 +737,7 @@ class AppDrawerFragment : BaseFragment() {
         val animation =
             AnimationUtils.loadLayoutAnimation(requireContext(), R.anim.layout_anim_from_bottom)
         binding.appsRecyclerView.layoutAnimation = animation
-        appAdapter.setAppList(apps.toMutableList())
+        appAdapter.setAppList(apps.toMutableList(), binding.search.query.toString().trim())
 
         // ✅ ENABLE dynamic AZ letters
         updateAZSidebarForApps(apps)

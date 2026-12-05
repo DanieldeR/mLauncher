@@ -12,6 +12,10 @@
     <string name="ai_search_app_failed">%1$s could not handle the search</string>
     <string name="applist_button_ai">AI</string>
 
+    <string name="drawer_sort_order">Default App Sort</string>
+    <string name="drawer_sort_alphabetical">Alphabetical</string>
+    <string name="drawer_sort_most_used">Most Used</string>
+
     <!-- Matches the search bar top margin upstream hardcodes in fragment_app_drawer.xml. -->
     <dimen name="fork_app_drawer_top_margin">34dp</dimen>
 </resources>

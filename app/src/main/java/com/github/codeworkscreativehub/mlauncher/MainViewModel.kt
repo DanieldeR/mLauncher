@@ -33,6 +33,7 @@ import com.github.codeworkscreativehub.mlauncher.data.ContactCategory
 import com.github.codeworkscreativehub.mlauncher.data.ContactListItem
 import com.github.codeworkscreativehub.mlauncher.data.Prefs
 import com.github.codeworkscreativehub.mlauncher.helper.ChineseSortHelper
+import com.github.codeworkscreativehub.fork.DrawerLaunchHistory
 import com.github.codeworkscreativehub.mlauncher.helper.analytics.AppUsageMonitor
 import com.github.codeworkscreativehub.mlauncher.helper.ismlauncherDefault
 import com.github.codeworkscreativehub.mlauncher.helper.logActivitiesFromPackage
@@ -61,6 +62,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appContext by lazy { application.applicationContext }
     private val prefs = Prefs(appContext)
+    private val drawerLaunchHistory by lazy { DrawerLaunchHistory(appContext) }
 
     // Cache files
     private val appsCacheFile = File(appContext.cacheDir, "apps_cache.json")
@@ -307,11 +309,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        if (!tryLaunch(userHandle)) {
-            if (!tryLaunch(Process.myUserHandle())) {
+        val actualUser = when {
+            tryLaunch(userHandle) -> userHandle
+            userHandle != Process.myUserHandle() && tryLaunch(Process.myUserHandle()) -> Process.myUserHandle()
+            else -> {
                 appContext.showShortToast("Unable to launch app")
+                return
             }
         }
+        drawerLaunchHistory.recordLaunch(packageName, actualUser)
     }
 
     /**
