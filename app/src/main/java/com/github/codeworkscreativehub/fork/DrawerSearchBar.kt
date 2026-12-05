@@ -53,7 +53,15 @@ class DrawerSearchBar(
 
             // The keyboard covers the navigation bar, so the search row rides on whichever of the
             // two is currently taller and the list keeps the rest of the screen.
-            setBottomMargin(binding.searchContainer, maxOf(imeInsets.bottom, navBarMargin))
+            val margin = maxOf(imeInsets.bottom, navBarMargin)
+            val recycler = binding.appsRecyclerView
+            val currentMargin = (binding.searchContainer.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
+            if (margin != currentMargin && binding.menuView.displayedChild == 0 &&
+                recycler.scrollState == RecyclerView.SCROLL_STATE_IDLE && isAtListStart(recycler)
+            ) {
+                (recycler.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(0, 0)
+            }
+            setBottomMargin(binding.searchContainer, margin)
             setBottomMargin(binding.menuView, 0)
 
             insets

@@ -76,6 +76,7 @@ class AppDrawerFragment : BaseFragment() {
     private var drawerProfile = "SYSTEM"
     private var drawerSnapshot: Map<String, List<AppListItem>>? = null
     private var drawerLoadFailed = false
+    private var initialDrawerPositionSet = false
     private var useUsageOrder = false
 
     private var _binding: FragmentAppDrawerBinding? = null
@@ -169,6 +170,7 @@ class AppDrawerFragment : BaseFragment() {
         drawerProfile = profileType
         drawerSnapshot = null
         drawerLoadFailed = false
+        initialDrawerPositionSet = false
         useUsageOrder = flag == AppDrawerFlag.LaunchApp && prefs.sortDrawerByUsage
 
         when (flag) {
@@ -736,6 +738,14 @@ class AppDrawerFragment : BaseFragment() {
         binding.listEmptyHint.text = applyTextColor(getLocalizedString(hint), prefs.appColor)
         binding.listEmptyHint.isVisible = apps.isEmpty()
         if (apps != appAdapter.appsList) populateAppList(apps, appAdapter)
+        if (apps.isNotEmpty() && !initialDrawerPositionSet) {
+            initialDrawerPositionSet = true
+            // In a short viewport, a reversed RecyclerView can otherwise restore a
+            // clipped reference row when the list first arrives. Anchor the first result
+            // against the search bar before the first populated layout is drawn.
+            (binding.appsRecyclerView.layoutManager as? LinearLayoutManager)
+                ?.scrollToPositionWithOffset(0, 0)
+        }
         updateDrawerSidebar(apps)
     }
 
