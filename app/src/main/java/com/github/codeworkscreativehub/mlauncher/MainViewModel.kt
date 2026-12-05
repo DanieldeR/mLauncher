@@ -49,6 +49,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.nio.charset.Charset
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -353,6 +354,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** A launcher drawer needs one fresh, non-hidden snapshot, not the shared cache stream. */
+    suspend fun getDrawerApps(): List<AppListItem> = getAppsList(
+        appContext,
+        includeHiddenApps = false,
+        includeRecentApps = true,
+        publishScrollMap = false,
+    )
+
     /**
      * Public entry: loads contacts from cache instantly and refreshes in background.
      */
@@ -532,13 +541,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         context: Context,
         includeRegularApps: Boolean = true,
         includeHiddenApps: Boolean = false,
-        includeRecentApps: Boolean = true
+        includeRecentApps: Boolean = true,
+        publishScrollMap: Boolean = true,
     ): MutableList<AppListItem> = withContext(Dispatchers.IO) {
 
         val prefs = Prefs(context)
         val hiddenAppsSet = prefs.hiddenApps
         val pinnedPackages = prefs.pinnedApps.toSet()
-        val seenAppKeys = mutableSetOf<String>()
+        val seenAppKeys = ConcurrentHashMap.newKeySet<String>()
         val userManager = context.getSystemService(Context.USER_SERVICE) as UserManager
         val profiles = userManager.userProfiles.toList()
         val privateManager = PrivateSpaceManager(context)
@@ -657,7 +667,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         buildList(
             items = sortedApps, // Use the sorted list here
             seenKey = mutableSetOf(),
-            scrollMapLiveData = _appScrollMap,
+            scrollMapLiveData = _appScrollMap.takeIf { publishScrollMap },
             includeHidden = includeHiddenApps,
             getKey = { "${it.activityPackage}|${it.activityClass}|${it.user.hashCode()}" },
             isHidden = { it.activityPackage in hiddenAppsSet },

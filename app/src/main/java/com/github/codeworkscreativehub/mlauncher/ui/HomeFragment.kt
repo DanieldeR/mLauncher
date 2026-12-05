@@ -586,7 +586,9 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
     }
 
     private fun showAppList(flag: AppDrawerFlag, includeHiddenApps: Boolean = false, includeRecentApps: Boolean = true, n: Int = 0) {
-        viewModel.getAppList(includeHiddenApps, includeRecentApps)
+        if (flag != AppDrawerFlag.LaunchApp) {
+            viewModel.getAppList(includeHiddenApps, includeRecentApps)
+        }
         CrashHandler.logUserAction("Display App List")
         try {
             if (findNavController().currentDestination?.id == R.id.mainFragment) {

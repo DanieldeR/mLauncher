@@ -16,6 +16,9 @@
     <string name="drawer_sort_alphabetical">Alphabetical</string>
     <string name="drawer_sort_most_used">Most Used</string>
 
+    <string name="drawer_loading_apps">Loading apps…</string>
+    <string name="drawer_load_failed">Could not load apps. Reopen the drawer to retry.</string>
+
     <!-- Matches the search bar top margin upstream hardcodes in fragment_app_drawer.xml. -->
     <dimen name="fork_app_drawer_top_margin">34dp</dimen>
 </resources>
