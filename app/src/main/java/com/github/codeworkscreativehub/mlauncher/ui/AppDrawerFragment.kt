@@ -692,7 +692,9 @@ class AppDrawerFragment : BaseFragment() {
             else profileApps
         binding.listEmptyHint.isVisible = orderedApps.isEmpty()
         binding.sidebarContainer.isVisible = prefs.showAZSidebar && !useUsageOrder
-        populateAppList(orderedApps, appAdapter)
+        // The cached and freshly loaded snapshots often contain the same rows. Do not
+        // invalidate the adapter (or restart its query) for a duplicate snapshot.
+        if (orderedApps != appAdapter.appsList) populateAppList(orderedApps, appAdapter)
     }
 
     override fun onResume() {
@@ -734,9 +736,8 @@ class AppDrawerFragment : BaseFragment() {
 
 
     private fun populateAppList(apps: List<AppListItem>, appAdapter: AppDrawerAdapter) {
-        val animation =
-            AnimationUtils.loadLayoutAnimation(requireContext(), R.anim.layout_anim_from_bottom)
-        binding.appsRecyclerView.layoutAnimation = animation
+        // Render directly into the drawer; translating each row as the keyboard appears
+        // looks like a quick scroll, especially when a fresh list follows a cached one.
         appAdapter.setAppList(apps.toMutableList(), binding.search.query.toString().trim())
 
         // ✅ ENABLE dynamic AZ letters

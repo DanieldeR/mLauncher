@@ -43,6 +43,9 @@ class DrawerSearchBar(
             else R.dimen.bottom_margin_3_button_nav
         )
 
+        // The keyboard already controls the inset animation. A second parent transition
+        // moves the whole reversed list while its viewport is changing.
+        binding.mainLayout.layoutTransition = null
         anchorToBottom(navBarMargin)
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.mainLayout) { _, insets ->
@@ -86,8 +89,10 @@ class DrawerSearchBar(
 
     private fun setBottomMargin(view: View, margin: Int) {
         val params = view.layoutParams as ViewGroup.MarginLayoutParams
-        params.bottomMargin = margin
-        view.layoutParams = params
+        if (params.bottomMargin != margin) {
+            params.bottomMargin = margin
+            view.layoutParams = params
+        }
     }
 
     /** Lists grow upwards when the search bar is at the bottom, so item 0 sits next to it. */

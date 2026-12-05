@@ -10,6 +10,7 @@ kept close enough to upstream that it can be rebased onto it periodically.
 | Enter searches the web | Pressing enter in the app drawer opens the configured search engine when no app matches, instead of the Play Store. |
 | AI search button | An optional third button in the search row hands the query to a locally installed AI app (Claude, Gemini, ChatGPT, ...), chosen in settings. |
 | Default app sort | Choose Alphabetical or Most Used in settings. Most Used ranks successful launches from dLauncher separately for each Android profile, keeps pinned apps first, and leaves search relevance in charge while typing. No additional Android permission is required. |
+| Stable app drawer entry | App rows render in place, and duplicate backend snapshots do not redraw the list. The bottom search layout does not layer a second motion over the keyboard. |
 | Keep search when switching profiles | The app drawer keeps the typed query and searches the newly selected profile without submitting it. |
 | Search bar at the bottom | The app drawer search row sits above the keyboard rather than at the top of the screen, with the result list stacked upwards. Configurable, defaults to bottom. |
 
