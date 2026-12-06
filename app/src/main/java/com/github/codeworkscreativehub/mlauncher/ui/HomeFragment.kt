@@ -170,6 +170,9 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
     override fun onStart() {
         super.onStart()
 
+        // Have the app drawer's list ready before it is opened.
+        viewModel.refreshDrawerApps()
+
         // Handle status bar once per view creation
         setTopPadding(binding.mainLayout)
 

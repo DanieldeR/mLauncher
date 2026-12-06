@@ -39,6 +39,7 @@ import com.github.codeworkscreativehub.mlauncher.helper.ismlauncherDefault
 import com.github.codeworkscreativehub.mlauncher.helper.logActivitiesFromPackage
 import com.github.codeworkscreativehub.mlauncher.helper.utils.BiometricHelper
 import com.github.codeworkscreativehub.mlauncher.helper.utils.PrivateSpaceManager
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -354,13 +355,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** A launcher drawer needs one fresh, non-hidden snapshot, not the shared cache stream. */
-    suspend fun getDrawerApps(): List<AppListItem> = getAppsList(
-        appContext,
-        includeHiddenApps = false,
-        includeRecentApps = true,
-        publishScrollMap = false,
-    )
+    /** The launcher drawer's last loaded list, so the drawer can open without waiting on a load. */
+    @Volatile
+    var cachedDrawerApps: List<AppListItem>? = null
+        private set
+    private var drawerAppsLoad: Deferred<List<AppListItem>>? = null
+
+    /**
+     * Starts a load of the launcher drawer's non-hidden list, or joins the one already running.
+     * Called from the main thread: when the home screen shows (to have a list ready) and when
+     * the drawer opens (to catch apps installed or removed since).
+     */
+    fun refreshDrawerApps(): Deferred<List<AppListItem>> {
+        drawerAppsLoad?.takeIf { it.isActive }?.let { return it }
+        return viewModelScope.async {
+            getAppsList(
+                appContext,
+                includeHiddenApps = false,
+                includeRecentApps = true,
+                publishScrollMap = false,
+            ).also { cachedDrawerApps = it }
+        }.also { drawerAppsLoad = it }
+    }
 
     /**
      * Public entry: loads contacts from cache instantly and refreshes in background.

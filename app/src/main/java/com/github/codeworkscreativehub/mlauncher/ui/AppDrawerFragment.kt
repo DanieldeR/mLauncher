@@ -690,17 +690,35 @@ class AppDrawerFragment : BaseFragment() {
         )
 
         if (flag == AppDrawerFlag.LaunchApp) {
+            val history = DrawerLaunchHistory(requireContext())
+            fun snapshotOf(apps: List<AppListItem>) = apps.groupBy { it.profileType }.mapValues { (_, profileApps) ->
+                if (useUsageOrder) history.order(profileApps) else profileApps
+            }
+
+            // Open on the list loaded in the background (ranked with current launch counts), and
+            // only fall back to a loading hint when there is none yet.
+            val cached = viewModel.cachedDrawerApps
+            if (cached != null) {
+                drawerSnapshot = snapshotOf(cached)
+                if (!prefs.hideSearchView) updateProfileUI(drawerProfile)
+            }
             showDrawerSnapshot(appAdapter)
+
             viewLifecycleOwner.lifecycleScope.launch {
-                try {
-                    val history = DrawerLaunchHistory(requireContext())
-                    drawerSnapshot = viewModel.getDrawerApps().groupBy { it.profileType }.mapValues { (_, apps) ->
-                        if (useUsageOrder) history.order(apps) else apps
-                    }
+                val fresh = try {
+                    viewModel.refreshDrawerApps().await()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
-                    drawerLoadFailed = true
+                    null
+                }
+                when {
+                    fresh == null && cached != null -> return@launch
+                    fresh == null -> drawerLoadFailed = true
+                    // The order stays fixed for this visit unless apps were installed, removed,
+                    // hidden or pinned since the cached list was loaded.
+                    cached != null && fresh.toSet() == cached.toSet() -> return@launch
+                    else -> drawerSnapshot = snapshotOf(fresh)
                 }
                 if (!prefs.hideSearchView) updateProfileUI(drawerProfile)
                 if (binding.menuView.displayedChild == 0) showDrawerSnapshot(appAdapter)
