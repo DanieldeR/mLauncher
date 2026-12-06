@@ -53,15 +53,7 @@ class DrawerSearchBar(
 
             // The keyboard covers the navigation bar, so the search row rides on whichever of the
             // two is currently taller and the list keeps the rest of the screen.
-            val margin = maxOf(imeInsets.bottom, navBarMargin)
-            val recycler = binding.appsRecyclerView
-            val currentMargin = (binding.searchContainer.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
-            if (margin != currentMargin && binding.menuView.displayedChild == 0 &&
-                recycler.scrollState == RecyclerView.SCROLL_STATE_IDLE && isAtListStart(recycler)
-            ) {
-                (recycler.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(0, 0)
-            }
-            setBottomMargin(binding.searchContainer, margin)
+            setBottomMargin(binding.searchContainer, maxOf(imeInsets.bottom, navBarMargin))
             setBottomMargin(binding.menuView, 0)
 
             insets
@@ -105,7 +97,26 @@ class DrawerSearchBar(
 
     /** Lists grow upwards when the search bar is at the bottom, so item 0 sits next to it. */
     fun layoutManager(): LinearLayoutManager =
-        LinearLayoutManager(context).apply { reverseLayout = atBottom }
+        if (atBottom) BottomAnchoredLayoutManager(context) else LinearLayoutManager(context)
+
+    /**
+     * A reversed list that is only ever laid out at its real size.
+     *
+     * RelativeLayout measures the list twice: first against an "at most" height (the whole
+     * screen below the top margin), then at its exact height. With auto-measure on, the first
+     * pass lays the rows out against the taller height, and the exact pass then re-anchors on
+     * whichever stale row happens to fall inside the real bounds. In a reversed list that pushes
+     * item 0 below the search bar, sometimes all the way to the far end of the list. Any
+     * requestLayout can set this off, such as app icons finishing loading after the list is shown.
+     * The list is match_parent, so it never needs to measure its contents to size itself.
+     */
+    private class BottomAnchoredLayoutManager(context: Context) : LinearLayoutManager(context) {
+        init {
+            reverseLayout = true
+        }
+
+        override fun isAutoMeasureEnabled(): Boolean = false
+    }
 
     /** True when the first item of the list is in view, whichever way the list is stacked. */
     fun isAtListStart(recyclerView: RecyclerView): Boolean =
