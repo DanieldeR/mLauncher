@@ -201,8 +201,9 @@ class Prefs(val context: Context) {
         get() = getSetting(HOME_PAGES_PAGER, false)
         set(value) = prefsNormal.edit { putBoolean(HOME_PAGES_PAGER, value) }
 
+    // dLauncher fork: usage access is not requested, so features built on it stay off.
     var recentAppsDisplayed: Boolean
-        get() = getSetting(RECENT_APPS_DISPLAYED, false)
+        get() = false
         set(value) = prefsNormal.edit { putBoolean(RECENT_APPS_DISPLAYED, value) }
 
     var iconRainbowColors: Boolean
@@ -321,8 +322,9 @@ class Prefs(val context: Context) {
         get() = getSetting(APP_OPACITY, 15)
         set(value) = prefsNormal.edit { putInt(APP_OPACITY, value) }
 
+    // dLauncher fork: usage access is not requested, so features built on it stay off.
     var appUsageStats: Boolean
-        get() = getSetting(APP_USAGE_STATS, false)
+        get() = false
         set(value) = prefsNormal.edit { putBoolean(APP_USAGE_STATS, value) }
 
     var homeAlignment: Gravity

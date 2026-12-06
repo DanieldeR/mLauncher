@@ -264,9 +264,6 @@ class SettingsFragment : BaseFragment() {
 
         var toggledShowStatusBar by remember { mutableStateOf(prefs.showStatusBar) }
         var toggledShowNavigationBar by remember { mutableStateOf(prefs.showNavigationBar) }
-        var toggledRecentAppsDisplayed by remember { mutableStateOf(prefs.recentAppsDisplayed) }
-        var selectedRecentCounter by remember { mutableIntStateOf(prefs.recentCounter) }
-        var toggledRecentAppUsageStats by remember { mutableStateOf(prefs.appUsageStats) }
         var selectedIconPackHome by remember { mutableStateOf(prefs.iconPackHome) }
         var selectedIconPackAppList by remember { mutableStateOf(prefs.iconPackAppList) }
         var toggledShowBackground by remember { mutableStateOf(prefs.showBackground) }
@@ -293,7 +290,6 @@ class SettingsFragment : BaseFragment() {
         var selectedDoubleTapAction by remember { mutableStateOf(prefs.doubleTapAction) }
         var selectedClickClockAction by remember { mutableStateOf(prefs.clickClockAction) }
         var selectedClickDateAction by remember { mutableStateOf(prefs.clickDateAction) }
-        var selectedClickAppUsageAction by remember { mutableStateOf(prefs.clickAppUsageAction) }
         var selectedClickFloatingAction by remember { mutableStateOf(prefs.clickFloatingAction) }
 
         var selectedShortSwipeUpAction by remember { mutableStateOf(prefs.shortSwipeUpAction) }
@@ -1278,48 +1274,6 @@ class SettingsFragment : BaseFragment() {
                     )
 
                     SettingsSwitch(
-                        text = getLocalizedString(R.string.show_recent_apps),
-                        fontSize = titleFontSize,
-                        defaultState = toggledRecentAppsDisplayed,
-                        onCheckedChange = {
-                            toggledRecentAppsDisplayed = !prefs.recentAppsDisplayed
-                            prefs.recentAppsDisplayed = toggledRecentAppsDisplayed
-                        }
-                    )
-
-                    if (toggledRecentAppsDisplayed) {
-                        SettingsSelect(
-                            title = getLocalizedString(R.string.number_of_recents),
-                            option = selectedRecentCounter.toString(),
-                            fontSize = titleFontSize,
-                            onClick = {
-                                dialogBuilder.showSliderBottomSheet(
-                                    context = requireContext(),
-                                    title = getLocalizedString(R.string.number_of_recents),
-                                    minValue = Constants.MIN_RECENT_COUNTER,
-                                    maxValue = Constants.MAX_RECENT_COUNTER,
-                                    currentValue = prefs.recentCounter,
-                                    onValueSelected = { newRecentCounter ->
-                                        selectedRecentCounter = newRecentCounter.toInt() // Update state
-                                        prefs.recentCounter = newRecentCounter.toInt() // Persist selection in preferences
-                                        viewModel.recentCounter.value = newRecentCounter.toInt()
-                                    }
-                                )
-                            }
-                        )
-                    }
-
-                    SettingsSwitch(
-                        text = getLocalizedString(R.string.show_app_usage_stats),
-                        fontSize = titleFontSize,
-                        defaultState = toggledRecentAppUsageStats,
-                        onCheckedChange = {
-                            toggledRecentAppUsageStats = !prefs.appUsageStats
-                            prefs.appUsageStats = toggledRecentAppUsageStats
-                        }
-                    )
-
-                    SettingsSwitch(
                         text = getLocalizedString(R.string.show_background),
                         fontSize = titleFontSize,
                         defaultState = toggledShowBackground,
@@ -1968,37 +1922,6 @@ class SettingsFragment : BaseFragment() {
                                         selectedClickDateAction = selectedAction // Store the enum itself
                                         setGesture(
                                             AppDrawerFlag.SetClickDate,
-                                            selectedAction
-                                        ) // Persist selection in preferences
-                                    }
-                                }
-                            )
-                        }
-                    )
-
-                    val appLabelClickAppUsageAction =
-                        prefs.appClickUsage.activityLabel.ifEmpty { "Digital Wellbeing" }
-                    SettingsSelect(
-                        title = getLocalizedString(R.string.usage_click_app),
-                        option = if (selectedClickAppUsageAction == Action.OpenApp) {
-                            "${getLocalizedString(R.string.open)} $appLabelClickAppUsageAction"
-                        } else {
-                            selectedClickAppUsageAction.string()
-                        },
-                        fontSize = titleFontSize,
-                        onClick = {
-                            dialogBuilder.showSingleChoiceBottomSheet(
-                                context = requireContext(),
-                                options = actionStrings,
-                                title = getLocalizedString(R.string.usage_click_app),
-                                onItemSelected = { newClickAppUsage ->
-                                    val selectedAction =
-                                        actions.firstOrNull { it.getString() == newClickAppUsage }
-                                    if (selectedAction != null) {
-                                        selectedClickAppUsageAction =
-                                            selectedAction // Store the enum itself
-                                        setGesture(
-                                            AppDrawerFlag.SetAppUsage,
                                             selectedAction
                                         ) // Persist selection in preferences
                                     }

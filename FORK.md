@@ -17,6 +17,14 @@ kept close enough to upstream that it can be rebased onto it periodically.
 Behaviour intentionally dropped from upstream: the first-open tip in the app drawer is no longer
 shown. The view is still in the layout; only the observer that made it visible is gone.
 
+Usage access (`PACKAGE_USAGE_STATS`) is not requested. The permission is gone from the manifest,
+the onboarding page that demanded it is skipped (`OnboardingAdapter.kt`), and the features built on
+it are off: recent apps in the drawer, per-app screen time and total screen time on the home screen.
+`Prefs.recentAppsDisplayed` and `Prefs.appUsageStats` always return false, so values saved by older
+installs are ignored, and their rows, together with the recents count and the screen-time click
+action, are removed from `SettingsFragment.kt`. The Most Used drawer sort does not need it: it
+counts launches itself (`fork/DrawerLaunchHistory.kt`).
+
 ## dLauncher, not mLauncher
 
 The fork installs as **dLauncher**, alongside an existing mLauncher rather than as an update to it.
